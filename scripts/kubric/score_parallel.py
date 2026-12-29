@@ -14,6 +14,7 @@ def get_args():
     p.add_argument("sample_path", type=Path)
     p.add_argument("--data_root", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--split", choices=["rval", "rood"], default="rval", help="rood: out-of-distribution")
     p.add_argument("--whn_time_resampling", action="store_true",
                    help="resample the simulated and the generated tracks to 24 points on [0, 2] s, as in the WHN paper")
     p.add_argument("--include_gt", action="store_true")
@@ -27,7 +28,7 @@ def get_args():
 def score_scene(args):
     import torch
     import trackbench.__main__ as tb
-    seqbundle = tb.get_seqbundles(args.data_root, prefix=tb.SCENE_PREFIX)[args.scene_idx]
+    seqbundle = tb.get_seqbundles(args.data_root, prefix=tb.scene_prefix(args.split))[args.scene_idx]
     seed_metrics, metric_res, gt, pd = tb.evaluate_scene(
         seqbundle, args.sample_path, args.data_root, has_camera=False, include_gt=args.include_gt,
         whn_time_resampling=args.whn_time_resampling)
@@ -43,15 +44,15 @@ def main():
     t0 = time.time()
     import torch
     import trackbench.__main__ as tb
-    n = len(tb.get_seqbundles(args.data_root, prefix=tb.SCENE_PREFIX))
+    n = len(tb.get_seqbundles(args.data_root, prefix=tb.scene_prefix(args.split)))
     if n == 0:
-        raise FileNotFoundError(f"No {tb.DATASET} scenes found in {args.data_root}")
+        raise FileNotFoundError(f"No {args.split} scenes found in {args.data_root}")
     with tempfile.TemporaryDirectory(prefix="score_parallel_") as tmpdir:
         parts = [Path(tmpdir) / f"scene_{i:02d}.pt" for i in range(n)]
         env = dict(os.environ, OMP_NUM_THREADS=str(args.threads), MKL_NUM_THREADS=str(args.threads),
                    OPENBLAS_NUM_THREADS=str(args.threads), PYTHONWARNINGS="ignore")
         base = [sys.executable, os.path.abspath(__file__), str(args.sample_path), "--data_root", str(args.data_root),
-                "--output", str(args.output)]
+                "--output", str(args.output), "--split", args.split]
         base += ["--whn_time_resampling"] if args.whn_time_resampling else []
         base += ["--include_gt"] if args.include_gt else []
         pending, running, failed = list(range(n)), {}, []
@@ -74,7 +75,7 @@ def main():
     results = {
         "path": str(args.sample_path),
         "queryversion": tb.QUERY_VERSION,
-        "dataset": tb.DATASET,
+        "dataset": args.split,
         "time_resampling": "whn_both" if args.whn_time_resampling else "frames",
     }
     means, excluded = tb.aggregate(all_seq_metrics, all_seed_metrics)

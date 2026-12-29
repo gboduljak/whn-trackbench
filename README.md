@@ -23,6 +23,9 @@ Download the benchmark first. It ends up in `<dir>/256x256/train`.
 python scripts/download_benchmark.py --out <dir>
 ```
 
+By default, the scripts use the in-distribution split `rval`. For the out-of-distribution split, add `--split rood` to
+the download command and to both scoring commands below. Both splits can share the same `<dir>`.
+
 Your predictions (the folder called `<samples>` below) should mirror the layout of the benchmark: one folder per
 sequence, named like the sequence folder (for example `movi_a_rval_movi_a_rval_000042-000001`), each holding a file
 `gridtracks32x32.pt`. That file is a float tensor of shape `[1, 24, 1024, 2]` saved with `torch.save`. It covers 24

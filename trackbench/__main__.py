@@ -23,9 +23,7 @@ from .utils import (FPS, NUM_FRAMES, find_seed, get_query_points_for_sequence, g
 
 LOGGER = logging.getLogger(__name__)
 
-DATASET = "rval"
-DATANAME = "movi_a_rval"
-SCENE_PREFIX = "movi_a_rval_"
+SPLITS = ("rval", "rood")
 QUERY_VERSION = "grid32"
 GRID_SHAPE = (32, 32)
 
@@ -148,7 +146,7 @@ def load_reference(dataset_path, seq, r, c):
     ref_trajectories_path = (
         dataset_path /
         seq /
-        f'{seq.replace(f"{DATANAME}_", "", 1)}_00_tracks.npz'
+        f'{seq.split("_", 3)[3]}_00_tracks.npz'
     )
     ref_data = np.load(ref_trajectories_path)
     ref_traj = torch.from_numpy(ref_data["tracks"]).float()
@@ -185,6 +183,10 @@ def load_sequence(dataset_path, seq, r, c):
     except OSError:
         pass
     return tracks, vis, pt3d
+
+
+def scene_prefix(split):
+    return f"movi_a_{split}_"
 
 
 def _one_thread():
@@ -261,10 +263,10 @@ def write_results(output, all_seq_metrics, all_seed_metrics, results, excluded):
     print(f"Results saved to {output}")
 
 
-def evaluate(sample_path, data_root, output, include_gt=False, additional_metrics_only=False, workers=1):
-    seqbundles = get_seqbundles(data_root, prefix=SCENE_PREFIX)
+def evaluate(sample_path, data_root, output, include_gt=False, additional_metrics_only=False, workers=1, split="rval"):
+    seqbundles = get_seqbundles(data_root, prefix=scene_prefix(split))
     if len(seqbundles) == 0:
-        raise FileNotFoundError(f"No {DATASET} scenes found in {data_root}")
+        raise FileNotFoundError(f"No {split} scenes found in {data_root}")
     has_camera = (seqbundles[0][0] / "metadata.json").exists()
     scene = partial(evaluate_scene, sample_path=sample_path, dataset_path=data_root, has_camera=has_camera,
                     include_gt=include_gt, additional_metrics_only=additional_metrics_only)
@@ -279,7 +281,7 @@ def evaluate(sample_path, data_root, output, include_gt=False, additional_metric
     results = {
         "path": str(sample_path),
         "queryversion": QUERY_VERSION,
-        "dataset": DATASET,
+        "dataset": split,
         "time_resampling": "frames",
     }
     means, excluded = aggregate(all_seq_metrics, all_seed_metrics)
@@ -310,12 +312,13 @@ def print_results(results):
 
 def main():
     parser = argparse.ArgumentParser(
-        prog="python -m trackbench", description="Evaluate generated point trajectories on the Kubric-A benchmark (rval).")
+        prog="python -m trackbench", description="Evaluate generated point trajectories on the Kubric-A benchmark.")
     parser.add_argument("sample_path", type=Path,
                         help="Directory with one sub-directory per benchmark sequence holding gridtracks32x32.pt.")
     parser.add_argument("--data_root", type=Path, required=True,
                         help="Folder with the benchmark sequences (<out>/256x256/train of scripts/download_benchmark.py).")
     parser.add_argument("--output", type=Path, required=True, help="Where to write the metrics JSON.")
+    parser.add_argument("--split", choices=SPLITS, default="rval", help="rood: out-of-distribution (default: rval).")
     parser.add_argument("--include_gt", action="store_true",
                         help="Also compute metrics on the simulated tracks (gt_*) and *_check reference values.")
     parser.add_argument("--additional_metrics_only", action="store_true",
@@ -325,7 +328,7 @@ def main():
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)-8s %(message)s", datefmt="%H:%M:%S")
     evaluate(args.sample_path, args.data_root, args.output, include_gt=args.include_gt,
-             additional_metrics_only=args.additional_metrics_only, workers=args.workers)
+             additional_metrics_only=args.additional_metrics_only, workers=args.workers, split=args.split)
 
 
 if __name__ == "__main__":
