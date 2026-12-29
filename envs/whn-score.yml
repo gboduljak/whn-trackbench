@@ -1,4 +1,4 @@
-name: jtt-score
+name: whn-score
 channels:
   - conda-forge
   - nodefaults

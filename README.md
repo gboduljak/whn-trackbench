@@ -9,7 +9,7 @@ Create the environment, then run all commands below from the root of this reposi
 environment.
 
 ```bash
-conda env create -p <folder> -f envs/jtt-score.yml
+conda env create -p <folder> -f envs/whn-score.yml
 ```
 
 The Kubric-A download script also needs `huggingface_hub`, which is not part of this environment, so run that one
